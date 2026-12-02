@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Send, Square, X } from "lucide-react";
-import { BotAvatar } from "@/components/bot-avatar";
 import { AnswerText, Chip, citedSources } from "@/components/chat-answer";
-import { CHAT_MAX_MESSAGE_CHARS } from "@/lib/constants";
+import { CHAT_MAX_MESSAGE_CHARS, LEAD_NAME_MAX } from "@/lib/constants";
 import { readableTextColor } from "@/lib/color";
 import { useBotChat } from "@/lib/use-bot-chat";
 import { isValidVisitorId } from "@/lib/widget/rules";
@@ -36,9 +35,161 @@ function readOrCreateVisitorId(publicId: string): string {
   return id;
 }
 
+// Has this visitor already left their email? Then we don't ask again.
+const leadKey = (publicId: string) => `beacon_lead_${publicId}`;
+
+function readLeadSent(publicId: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(leadKey(publicId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberLeadSent(publicId: string) {
+  try {
+    window.localStorage.setItem(leadKey(publicId), "1");
+  } catch {
+    // Storage is blocked. We may ask once more on the next visit.
+  }
+}
+
 // Tell the widget script on the customer's page to close the window.
 function askParentToClose() {
   window.parent.postMessage({ source: "beacon", type: "close" }, "*");
+}
+
+const inputClass =
+  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-sunken disabled:opacity-70";
+
+// Shown under an answer of "I couldn't find that", when the owner turned on lead
+// capture. The visitor chooses whether to leave an email.
+function LeadForm({
+  publicId,
+  visitorId,
+  question,
+  color,
+  textColor,
+  onSent,
+}: {
+  publicId: string;
+  visitorId: string;
+  question: string;
+  color: string;
+  textColor: string;
+  onSent: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [website, setWebsite] = useState(""); // the hidden field real people never fill in
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+    setError("");
+    setSending(true);
+
+    try {
+      const response = await fetch(`/api/widget/${publicId}/lead`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Beacon-Visitor": visitorId },
+        body: JSON.stringify({ email, name, question, website }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        setError(data?.error ?? "Your message couldn't be sent. Try again.");
+        return;
+      }
+      setDone(true);
+      rememberLeadSent(publicId);
+      onSent();
+    } catch {
+      setError("Your message couldn't be sent. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <p
+        role="status"
+        className="rounded-xl border border-line bg-surface px-3.5 py-3 text-sm shadow-sm"
+      >
+        Thank you. The team will get your message and reply by email.
+      </p>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="space-y-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 shadow-sm"
+    >
+      <p className="text-sm font-medium">Want a person to follow up?</p>
+      <p className="text-xs text-muted">
+        Leave your email and the team can reply to your question. It goes only to them.
+      </p>
+      <div>
+        <label htmlFor="lead-email" className="sr-only">
+          Your email
+        </label>
+        <input
+          id="lead-email"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="Your email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          disabled={sending}
+          className={inputClass}
+        />
+      </div>
+      <div>
+        <label htmlFor="lead-name" className="sr-only">
+          Your name (optional)
+        </label>
+        <input
+          id="lead-name"
+          type="text"
+          autoComplete="name"
+          maxLength={LEAD_NAME_MAX}
+          placeholder="Your name (optional)"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          disabled={sending}
+          className={inputClass}
+        />
+      </div>
+      {/* A trap for spam programs. People never see it or reach it with the keyboard. */}
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        value={website}
+        onChange={(event) => setWebsite(event.target.value)}
+        className="hidden"
+      />
+      <p role="alert" aria-live="polite" className="min-h-4 text-xs text-danger">
+        {error}
+      </p>
+      <button
+        type="submit"
+        disabled={sending}
+        className="rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+        style={{ background: color, color: textColor }}
+      >
+        {sending ? "Sending..." : "Send"}
+      </button>
+    </form>
+  );
 }
 
 export function EmbedChat({
@@ -46,13 +197,16 @@ export function EmbedChat({
   name,
   greeting,
   color,
+  collectLeads,
 }: {
   publicId: string;
   name: string;
   greeting: string;
   color: string;
+  collectLeads: boolean;
 }) {
   const [visitorId] = useState(() => readOrCreateVisitorId(publicId));
+  const [leadSent, setLeadSent] = useState(() => readLeadSent(publicId));
   const { turns, history, busy, load, retryLoad, ask, stop, clear } = useBotChat(
     `/api/widget/${publicId}/chat`,
     visitorId,
@@ -88,13 +242,31 @@ export function EmbedChat({
     if (problem) setClearError(problem);
   }
 
+  // The email form appears once, under the newest answer, when that answer was
+  // "I couldn't find that" and the visitor hasn't left an email before.
+  const lastIndex = turns.length - 1;
+  const lastTurn = turns[lastIndex];
+  const askForEmail =
+    collectLeads &&
+    !leadSent &&
+    lastTurn?.role === "assistant" &&
+    (lastTurn.outcome === "no_match" || lastTurn.outcome === "refused") &&
+    lastTurn.state === "done";
+  const unansweredQuestion = askForEmail ? (turns[lastIndex - 1]?.content ?? "") : "";
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface">
       <header
         className="flex shrink-0 items-center gap-3 px-4 py-3.5"
         style={{ background: color, color: textColor }}
       >
-        <BotAvatar color={color} foreground={textColor} />
+        <span
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold"
+          style={{ background: textColor, color }}
+          aria-hidden="true"
+        >
+          {name.charAt(0).toUpperCase()}
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold leading-tight">{name}</p>
           <p className="text-xs leading-tight">Answers from our information</p>
@@ -181,6 +353,19 @@ export function EmbedChat({
             </div>
           );
         })}
+
+        {askForEmail && (
+          <div className="max-w-[92%]">
+            <LeadForm
+              publicId={publicId}
+              visitorId={visitorId}
+              question={unansweredQuestion}
+              color={color}
+              textColor={textColor}
+              onSent={() => setLeadSent(true)}
+            />
+          </div>
+        )}
       </div>
 
       <form onSubmit={submit} className="shrink-0 border-t border-line bg-surface p-3">

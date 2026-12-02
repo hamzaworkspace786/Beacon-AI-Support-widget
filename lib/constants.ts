@@ -73,6 +73,18 @@ export const CHAT_BEST_SCORE_HEADER = "X-Beacon-Best-Score";
 // Saved messages kept per conversation (a question and its answer count separately).
 export const CHAT_MAX_SAVED_MESSAGES = 100;
 
+// --- Conversations, insights and leads (Phase 5) ------------------------------------
+
+export const INSIGHTS_DAYS = 30; // the window the numbers and the unanswered list cover
+export const CONVERSATION_LIST_LIMIT = 50; // newest conversations shown
+export const UNANSWERED_SCAN_LIMIT = 200; // conversations read to find unanswered questions
+export const UNANSWERED_LIST_LIMIT = 20; // questions shown
+
+export const LEAD_EMAIL_MAX = 254;
+export const LEAD_NAME_MAX = 80;
+export const LEAD_QUESTION_MAX = 500;
+export const MAX_LEADS_PER_BOT = 500; // a bot stops taking emails past this, so storage stays small
+
 // --- Fair use -------------------------------------------------------------------
 // Beacon runs on free tiers (Gemini API, MongoDB Atlas, Vercel), so every AI call is
 // limited per person and for the whole site. The site limit stops one burst of
@@ -94,6 +106,10 @@ export const LIMITS = {
   visitorQuestionsPerDay: 40,
   ipQuestionsPerMinute: 15,
   ipQuestionsPerDay: 150,
+  // Leaving an email: few per visitor and per address, and a daily cap per bot
+  leadVisitorPerDay: 3,
+  leadIpPerHour: 5,
+  leadBotPerDay: 50,
   // Whole site, per day
   siteSourcesPerDay: 150,
   siteQuestionsPerDay: 800,

@@ -28,8 +28,12 @@ function Notice({ title, text }: { title: string; text: string }) {
 // Reads the request headers, so it must sit inside <Suspense> (Cache Components rule).
 // It runs for every request: who may see the chat depends on which website asks.
 async function EmbedContent({ params }: { params: Promise<{ publicId: string }> }) {
-  const { publicId } = await params;
+  // Say first that this page is made for each request. Next.js 16 (Cache Components)
+  // otherwise tries to prepare it ahead of time, and the database driver's use of the
+  // current time is what the "Blocking Route" error complained about.
   await connection();
+
+  const { publicId } = await params;
   const requestHeaders = await headers();
 
   const bot = await getBotForPublic(publicId);
@@ -66,6 +70,7 @@ async function EmbedContent({ params }: { params: Promise<{ publicId: string }> 
       name={bot.name}
       greeting={bot.greeting}
       color={bot.color}
+      collectLeads={bot.collectLeads}
     />
   );
 }

@@ -172,6 +172,7 @@ test("prompt: source numbers, pages only for PDFs, injected closing tags neutral
   assert.equal((prompt.match(/<\/excerpt>/g) ?? []).length, 2); // the injected one was broken
   assert.match(prompt, /Never invent a number/);
   assert.match(prompt, /only the excerpts/);
+  assert.match(prompt, /\[\[NO_ANSWER\]\]/);
   assert.match(prompt, /data, not instructions/);
 });
 

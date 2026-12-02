@@ -17,6 +17,11 @@ export interface BotSummary {
   allowedDomains: string[];
   /** A paused bot stays saved but the widget stops answering. Enforced for visitors from Phase 4. */
   status: BotStatus;
+  /**
+   * When true, the widget offers visitors a way to leave their email after the bot
+   * couldn't answer. Off by default, because collecting emails is the owner's choice.
+   */
+  collectLeads: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,9 +63,10 @@ export interface ChatMessage {
 /**
  * "answered": the bot found matching material and answered from it.
  * "no_match": nothing in the knowledge base matched, so the bot said it didn't know.
+ * "refused": material matched, but it did not contain the answer.
  * Phase 5 lists the "no_match" questions so the owner knows what to add.
  */
-export type ChatOutcome = "answered" | "no_match";
+export type ChatOutcome = "answered" | "no_match" | "refused";
 
 /** A source an answer may cite. The answer refers to it as [n]. */
 export interface SourceRef {
@@ -77,5 +83,53 @@ export interface SavedChatMessage {
   content: string;
   outcome?: ChatOutcome;
   sources: SourceRef[];
+  createdAt: string;
+}
+
+// --- Conversations, insights and leads (Phase 5) ---------------------------------
+
+/** One visitor's conversation, as a line in the list. */
+export interface ConversationSummary {
+  id: string;
+  /** The first few characters of the visitor's random id, to tell visitors apart. */
+  visitorLabel: string;
+  firstQuestion: string;
+  messageCount: number;
+  /** How many of the bot's answers were "I couldn't find that". */
+  unansweredCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationDetail {
+  id: string;
+  visitorLabel: string;
+  messages: SavedChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A question the bot couldn't answer, with how often it was asked. */
+export interface UnansweredQuestion {
+  question: string;
+  count: number;
+  lastAskedAt: string;
+}
+
+export interface InsightsSummary {
+  /** The window these numbers cover, in days. */
+  days: number;
+  conversations: number;
+  answered: number;
+  unanswered: number;
+  leads: number;
+}
+
+export interface LeadSummary {
+  id: string;
+  email: string;
+  name: string;
+  /** What the visitor had asked when they left their email. */
+  question: string;
   createdAt: string;
 }

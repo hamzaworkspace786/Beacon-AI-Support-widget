@@ -1,17 +1,22 @@
 import Link from "next/link";
 
-export type BotTab = "settings" | "knowledge" | "playground" | "install";
+export type BotTab =
+  | "settings"
+  | "knowledge"
+  | "playground"
+  | "install"
+  | "conversations"
+  | "leads";
 
-// The section tabs on a bot's page. Settings, Knowledge, Playground and Install work
-// now. Conversations is shown as "Soon" so the layout is ready for Phase 5.
-const UPCOMING = ["Conversations"];
-
+// The section tabs on a bot's page.
 export function BotTabs({ botId, active }: { botId: string; active: BotTab }) {
   const tabs: { key: BotTab; label: string; href: string }[] = [
     { key: "settings", label: "Settings", href: `/dashboard/bots/${botId}` },
     { key: "knowledge", label: "Knowledge", href: `/dashboard/bots/${botId}/knowledge` },
     { key: "playground", label: "Playground", href: `/dashboard/bots/${botId}/playground` },
     { key: "install", label: "Install", href: `/dashboard/bots/${botId}/install` },
+    { key: "conversations", label: "Conversations", href: `/dashboard/bots/${botId}/conversations` },
+    { key: "leads", label: "Leads", href: `/dashboard/bots/${botId}/leads` },
   ];
 
   return (
@@ -32,18 +37,6 @@ export function BotTabs({ botId, active }: { botId: string; active: BotTab }) {
         >
           {tab.label}
         </Link>
-      ))}
-      {UPCOMING.map((label) => (
-        <span
-          key={label}
-          aria-disabled="true"
-          className="flex cursor-not-allowed items-center gap-2 whitespace-nowrap px-3 pb-3 text-sm text-muted/70"
-        >
-          {label}
-          <span className="rounded-full bg-sunken px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
-            Soon
-          </span>
-        </span>
       ))}
     </nav>
   );

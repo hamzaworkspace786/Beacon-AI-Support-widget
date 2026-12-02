@@ -22,9 +22,12 @@ const percent = (score: number) => `${Math.round(score * 100)}%`;
 // matched. This is how you tune the match threshold and spot weak knowledge.
 function HowItAnswered({ turn }: { turn: ChatTurn }) {
   const used = turn.sources;
+  const couldNotAnswer = turn.outcome === "no_match" || turn.outcome === "refused";
   const summary =
     turn.outcome === "no_match"
       ? "nothing matched"
+      : turn.outcome === "refused"
+        ? "sources matched, but no answer was found"
       : `${used.length} ${used.length === 1 ? "source" : "sources"} used`;
 
   return (
@@ -39,13 +42,19 @@ function HowItAnswered({ turn }: { turn: ChatTurn }) {
       </summary>
 
       <div className="mt-2 space-y-2">
-        {turn.outcome === "no_match" ? (
+        {couldNotAnswer ? (
           <p className="text-muted">
-            No passage matched closely enough
-            {turn.bestScore !== undefined
-              ? ` (best match ${percent(turn.bestScore)}, ${percent(MIN_RELEVANCE)} needed)`
-              : ""}
-            . The AI was not called, so nothing could be made up.
+            {turn.outcome === "no_match" ? (
+              <>
+                No passage matched closely enough
+                {turn.bestScore !== undefined
+                  ? ` (best match ${percent(turn.bestScore)}, ${percent(MIN_RELEVANCE)} needed)`
+                  : ""}
+                . The AI was not called, so nothing could be made up.
+              </>
+            ) : (
+              "The sources did not contain an answer, so the bot declined to guess."
+            )}
           </p>
         ) : used.length === 0 ? (
           <p className="text-muted">No source details were saved for this answer.</p>

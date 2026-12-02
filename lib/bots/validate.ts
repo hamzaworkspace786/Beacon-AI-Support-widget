@@ -40,6 +40,7 @@ export const updateBotSchema = z.strictObject({
     .max(MAX_ALLOWED_DOMAINS, `Add up to ${MAX_ALLOWED_DOMAINS} domains.`)
     .optional(),
   status: z.enum(["active", "paused"], "Choose active or paused.").optional(),
+  collectLeads: z.boolean("Choose whether to collect emails.").optional(),
 });
 
 export type UpdateBotInput = z.infer<typeof updateBotSchema>;

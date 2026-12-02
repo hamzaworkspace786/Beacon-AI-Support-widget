@@ -4,6 +4,7 @@ import { DEFAULT_BOT_COLOR, DEFAULT_GREETING } from "@/lib/constants";
 import { db } from "@/lib/mongodb";
 import { deleteConversationsForBot } from "@/lib/chat/store";
 import { deleteKnowledgeForBot } from "@/lib/knowledge/store";
+import { deleteLeadsForBot } from "@/lib/leads/store";
 import type { BotStatus, BotSummary } from "@/lib/types";
 import { generatePublicId } from "./ids";
 
@@ -20,6 +21,8 @@ interface BotRecord {
   color: string;
   allowedDomains: string[];
   status: BotStatus;
+  // Bots made before Phase 5 have no value here, which means "off".
+  collectLeads?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,6 +54,7 @@ function toSummary(record: BotRecord): BotSummary {
     color: record.color,
     allowedDomains: record.allowedDomains,
     status: record.status,
+    collectLeads: record.collectLeads ?? false,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };
@@ -110,6 +114,7 @@ export async function createBot(userId: string, name: string): Promise<BotSummar
     color: DEFAULT_BOT_COLOR,
     allowedDomains: [],
     status: "active",
+    collectLeads: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -124,6 +129,7 @@ export interface BotPatch {
   color?: string;
   allowedDomains?: string[];
   status?: BotStatus;
+  collectLeads?: boolean;
 }
 
 export async function updateBot(
@@ -143,6 +149,7 @@ export async function updateBot(
   if (patch.color !== undefined) changes.color = patch.color;
   if (patch.allowedDomains !== undefined) changes.allowedDomains = patch.allowedDomains;
   if (patch.status !== undefined) changes.status = patch.status;
+  if (patch.collectLeads !== undefined) changes.collectLeads = patch.collectLeads;
 
   const record = await botsCollection().findOneAndUpdate(
     { _id, userId },
@@ -153,8 +160,8 @@ export async function updateBot(
 }
 
 /**
- * Deletes a bot together with everything it knows (its sources and passages)
- * and every conversation it has had.
+ * Deletes a bot together with everything it knows (its sources and passages),
+ * every conversation it has had and every email it collected.
  */
 export async function deleteBot(userId: string, id: string): Promise<boolean> {
   const _id = toObjectId(id);
@@ -166,6 +173,7 @@ export async function deleteBot(userId: string, id: string): Promise<boolean> {
 
   await deleteKnowledgeForBot(_id);
   await deleteConversationsForBot(_id);
+  await deleteLeadsForBot(_id);
   const result = await botsCollection().deleteOne({ _id, userId });
   return result.deletedCount === 1;
 }

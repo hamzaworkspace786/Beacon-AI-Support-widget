@@ -10,7 +10,7 @@ import { db } from "@/lib/mongodb";
 // with a single database update, so two requests arriving at the same moment
 // can never both slip past a limit. Old counters delete themselves (TTL index).
 
-export type Action = "source" | "question" | "widget";
+export type Action = "source" | "question" | "widget" | "lead";
 type Windows = "minute" | "hour" | "day";
 
 interface Rule {
@@ -45,6 +45,7 @@ const resets = (window: Windows) =>
 const VISITOR_FAST = "You're sending messages quickly. Please wait a moment and try again.";
 const VISITOR_DAILY = "You've reached today's message limit. Please try again tomorrow.";
 const VISITOR_BUSY = "This assistant is very busy right now. Please try again later.";
+const LEAD_TOO_MANY = "You've sent a few messages already. Please try again later.";
 
 const RULES: Record<Action, Rule[]> = {
   source: [
@@ -102,6 +103,13 @@ const RULES: Record<Action, Rule[]> = {
       message: VISITOR_BUSY,
       counter: "question",
     },
+  ],
+  // A visitor leaving their email. Spam protection: these are cheap to send and
+  // each one lands in the owner's list, so the limits are tight.
+  lead: [
+    { scope: "visitor", window: "day", limit: LIMITS.leadVisitorPerDay, message: LEAD_TOO_MANY },
+    { scope: "ip", window: "hour", limit: LIMITS.leadIpPerHour, message: LEAD_TOO_MANY },
+    { scope: "bot", window: "day", limit: LIMITS.leadBotPerDay, message: LEAD_TOO_MANY },
   ],
 };
 

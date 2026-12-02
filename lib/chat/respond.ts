@@ -9,6 +9,7 @@ import {
 } from "@/lib/constants";
 import type { ChatMessage, ChatOutcome, SourceRef } from "@/lib/types";
 import { NO_MATCH_ANSWER } from "./fallback";
+import { classifyAnswer, type ClassifiedAnswerChunk } from "./refusal";
 import { NoKnowledgeError, searchBot } from "./search";
 import { appendChatTurn } from "./store";
 
@@ -103,12 +104,14 @@ export async function answerQuestion(input: AnswerInput): Promise<Response> {
 
   // 3. Start the answer. We wait for the first words before replying, so a
   //    total failure can still come back as a clean error with a status code.
-  const answer = streamAnswer(
-    { botName: bot.name, businessName: bot.businessName, excerpts, messages },
-    { signal },
+  const answer = classifyAnswer(
+    streamAnswer(
+      { botName: bot.name, businessName: bot.businessName, excerpts, messages },
+      { signal },
+    ),
   );
 
-  let first: IteratorResult<string>;
+  let first: IteratorResult<ClassifiedAnswerChunk>;
   try {
     first = await answer.next();
   } catch (error) {
@@ -124,7 +127,10 @@ export async function answerQuestion(input: AnswerInput): Promise<Response> {
   }
 
   const encoder = new TextEncoder();
-  let answerText = first.value;
+  const outcome = first.value.outcome ?? "answered";
+  const firstText =
+    first.value.text || (outcome === "refused" ? NO_MATCH_ANSWER : "");
+  let answerText = firstText;
 
   // Save the question and what was answered, once. This runs when the answer
   // finishes, and also when the person presses Stop (the partial answer is kept,
@@ -141,8 +147,8 @@ export async function answerQuestion(input: AnswerInput): Promise<Response> {
         conversationKey,
         question,
         answer: answerText,
-        outcome: "answered",
-        sources: sourceRefs,
+        outcome,
+        sources: outcome === "answered" ? sourceRefs : [],
       });
     } catch (error) {
       // The answer was shown; failing to save it must not turn it into an error.
@@ -152,7 +158,7 @@ export async function answerQuestion(input: AnswerInput): Promise<Response> {
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoder.encode(answerText));
+      if (answerText) controller.enqueue(encoder.encode(answerText));
     },
     async pull(controller) {
       try {
@@ -164,9 +170,9 @@ export async function answerQuestion(input: AnswerInput): Promise<Response> {
           } catch {
             // Already cancelled by the reader.
           }
-        } else {
-          answerText += next.value;
-          controller.enqueue(encoder.encode(next.value));
+        } else if (next.value.text) {
+          answerText += next.value.text;
+          controller.enqueue(encoder.encode(next.value.text));
         }
       } catch (error) {
         // Words have already been sent, so all we can do is end the stream with
@@ -184,6 +190,6 @@ export async function answerQuestion(input: AnswerInput): Promise<Response> {
   });
 
   return new Response(stream, {
-    headers: answerHeaders("answered", sourceRefs, selection.bestScore),
+    headers: answerHeaders(outcome, outcome === "answered" ? sourceRefs : [], selection.bestScore),
   });
 }

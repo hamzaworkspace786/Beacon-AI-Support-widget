@@ -4,8 +4,8 @@ An AI support chat that a business adds to its website with one line of code. It
 visitors from the business's own documents, shows where each answer came from, and says so
 when it doesn't know.
 
-This is a portfolio project, built phase by phase. **Phases 1 to 4 are built.** The owner's
-view of conversations and unanswered questions arrives in Phase 5.
+This is a portfolio project, built phase by phase. **Phases 1 to 5 are built.** Tool calling
+and answer-quality tests arrive in Phase 6.
 
 ## The plan
 
@@ -14,9 +14,9 @@ view of conversations and unanswered questions arrives in Phase 5.
 | 1 | Sign-in, creating and editing bots, dashboard, settings with live preview | Done |
 | 2 | Knowledge base: upload PDF/Word/text or paste text, extract, chunk and embed it per bot | Done |
 | 3 | Chat engine: retrieval limited to one bot, grounded answers with sources, streaming, an "I don't know" rule, rate limits and a cost cap, and a Playground in the dashboard | Done |
-| 4 | The embeddable widget: one script tag, an isolated chat window, allowed-websites check, visitor sessions, an Install tab with a live preview | Built, run `PHASE4-CHECKLIST.md` |
-| 5 | Dashboard insights: conversations, unanswered questions, lead capture | Next |
-| 6 | Tool calling (an order-lookup tool), prompt-injection tests, a small answer-quality test set | |
+| 4 | The embeddable widget: one script tag, an isolated chat window, allowed-websites check, visitor sessions, an Install tab with a live preview | Done |
+| 5 | Dashboard insights: conversations, the questions the bot couldn't answer, lead capture with CSV export | Built, run `PHASE5-CHECKLIST.md` |
+| 6 | Tool calling (an order-lookup tool), prompt-injection tests, a small answer-quality test set | Next |
 | 7 | Polish: README with architecture diagram, tests, load test, deploy to Vercel, demo video | |
 
 ## Stack
@@ -32,7 +32,7 @@ Better Auth (email and Google), Vercel AI SDK with Google Gemini.
 4. Checks: `npm test`, `npm run lint`, `npm run build`
 
 Then follow the phase checklists (`PHASE1-CHECKLIST.md`, `PHASE2-CHECKLIST.md`,
-`PHASE3-CHECKLIST.md`, `PHASE4-CHECKLIST.md`).
+`PHASE3-CHECKLIST.md`, `PHASE4-CHECKLIST.md`, `PHASE5-CHECKLIST.md`).
 
 ## How Phase 1 is built
 
@@ -139,3 +139,39 @@ A business adds one line to its website:
 7. **The Install tab.** Shows whether the bot is ready to appear (active, has knowledge, has
    an allowed website), the embed code with the right address, a live preview that adds the
    real widget to the dashboard page, and steps to test on a real page from your own computer.
+
+## How Phase 5 is built
+
+What the owner learns from visitors, and how a visitor can reach the owner.
+
+1. **Conversations tab.** Every visitor conversation is already saved (Phase 4), with the
+   sources each answer used and whether the bot could answer. The tab shows the last 30 days
+   as four numbers, and the 50 newest conversations as a list. The database works out each
+   line (first question, message count, unanswered count) so the messages themselves are not
+   sent over. The owner's own Playground chat is never counted: only keys starting
+   `visitor:` are read.
+2. **Questions the bot couldn't answer.** When nothing in the knowledge matched, the reply is
+   saved as `no_match` and the message before it is the visitor's question. Those questions
+   are collected from the last 200 conversations and grouped, ignoring capitals, extra
+   spaces and a final question mark, so "Do you ship to Dubai?" and "do you SHIP to dubai"
+   count as one. The most-asked come first, each with a link to add a source. This lists
+   only true misses: if the bot found related text and still couldn't help, the conversation
+   shows it, but this list does not.
+3. **Conversation page.** Every message with its source chips, and a delete button, so the
+   owner can honor a visitor's request to remove their chat. Reading and deleting check the
+   owner, the bot and that it is a visitor conversation, so another account's id gives
+   "not found".
+4. **Lead capture.** A per-bot setting, **off by default**, because collecting emails is the
+   owner's choice and responsibility. When it is on, an answer of "I couldn't find that" is
+   followed by a short form in the chat: email, optional name. The question the visitor had
+   asked is saved with it, so the owner knows what to reply about. The visitor is asked once.
+5. **Spam protection for the form.** The route only accepts requests from Beacon's own chat
+   window, validates the email, allows a visitor 3 per day and a network address 5 per hour,
+   caps each bot at 50 per day and 500 in total, and has a hidden field that real people never
+   fill in. A program that fills it in gets an "ok" and nothing is saved.
+6. **Leads tab.** The setting, the list with a delete button for each, and a CSV export. A
+   spreadsheet runs cells that start with `=`, `+`, `-` or `@` as formulas, and a visitor
+   chooses what goes in those cells, so the export puts an apostrophe in front of them.
+7. **Privacy.** Emails and conversations are kept until the owner deletes them or the bot.
+   Deleting a bot removes its conversations, emails, sources and passages. Before using this
+   for real customers, add a privacy notice and decide how long to keep data.

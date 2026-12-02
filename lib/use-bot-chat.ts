@@ -169,7 +169,11 @@ export function useBotChat(endpoint: string, visitorId?: string) {
       patch(answerTurn.id, {
         sources: parseSources(response.headers.get(CHAT_SOURCES_HEADER)),
         outcome:
-          response.headers.get(CHAT_OUTCOME_HEADER) === "no_match" ? "no_match" : "answered",
+          response.headers.get(CHAT_OUTCOME_HEADER) === "no_match"
+            ? "no_match"
+            : response.headers.get(CHAT_OUTCOME_HEADER) === "refused"
+              ? "refused"
+              : "answered",
         bestScore: Number.isFinite(best) ? best : undefined,
       });
 
