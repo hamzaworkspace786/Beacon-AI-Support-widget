@@ -6,6 +6,7 @@ import {
   CHAT_MAX_MESSAGE_CHARS,
   CHAT_OUTCOME_HEADER,
   CHAT_SOURCES_HEADER,
+  CHAT_TOOLS_HEADER,
 } from "./constants";
 import type { ChatOutcome, SavedChatMessage, SourceRef } from "./types";
 
@@ -22,6 +23,8 @@ export interface ChatTurn {
   outcome?: ChatOutcome;
   /** How closely the best passage matched the question. Only known for answers from this session. */
   bestScore?: number;
+  /** Tools the bot used for this answer, like "lookup_order". */
+  tools?: string[];
 }
 
 export type HistoryState = "loading" | "loaded" | "failed";
@@ -79,6 +82,7 @@ export function useBotChat(endpoint: string, visitorId?: string) {
         state: "done",
         sources: message.sources,
         outcome: message.outcome,
+        tools: message.tools,
       }));
       // If a conversation was already started here, keep that one.
       setTurns((current) => (current.length > 0 ? current : saved));
@@ -175,6 +179,10 @@ export function useBotChat(endpoint: string, visitorId?: string) {
               ? "refused"
               : "answered",
         bestScore: Number.isFinite(best) ? best : undefined,
+        tools: (response.headers.get(CHAT_TOOLS_HEADER) ?? "")
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
       });
 
       const reader = response.body.getReader();

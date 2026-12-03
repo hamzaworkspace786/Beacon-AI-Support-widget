@@ -5,6 +5,7 @@ import { db } from "@/lib/mongodb";
 import { deleteConversationsForBot } from "@/lib/chat/store";
 import { deleteKnowledgeForBot } from "@/lib/knowledge/store";
 import { deleteLeadsForBot } from "@/lib/leads/store";
+import { deleteOrdersForBot } from "@/lib/orders/store";
 import type { BotStatus, BotSummary } from "@/lib/types";
 import { generatePublicId } from "./ids";
 
@@ -23,6 +24,8 @@ interface BotRecord {
   status: BotStatus;
   // Bots made before Phase 5 have no value here, which means "off".
   collectLeads?: boolean;
+  // Bots made before Phase 6 have no value here, which means "off".
+  orderLookup?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -55,6 +58,7 @@ function toSummary(record: BotRecord): BotSummary {
     allowedDomains: record.allowedDomains,
     status: record.status,
     collectLeads: record.collectLeads ?? false,
+    orderLookup: record.orderLookup ?? false,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };
@@ -115,6 +119,7 @@ export async function createBot(userId: string, name: string): Promise<BotSummar
     allowedDomains: [],
     status: "active",
     collectLeads: false,
+    orderLookup: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -130,6 +135,7 @@ export interface BotPatch {
   allowedDomains?: string[];
   status?: BotStatus;
   collectLeads?: boolean;
+  orderLookup?: boolean;
 }
 
 export async function updateBot(
@@ -150,6 +156,7 @@ export async function updateBot(
   if (patch.allowedDomains !== undefined) changes.allowedDomains = patch.allowedDomains;
   if (patch.status !== undefined) changes.status = patch.status;
   if (patch.collectLeads !== undefined) changes.collectLeads = patch.collectLeads;
+  if (patch.orderLookup !== undefined) changes.orderLookup = patch.orderLookup;
 
   const record = await botsCollection().findOneAndUpdate(
     { _id, userId },
@@ -174,6 +181,7 @@ export async function deleteBot(userId: string, id: string): Promise<boolean> {
   await deleteKnowledgeForBot(_id);
   await deleteConversationsForBot(_id);
   await deleteLeadsForBot(_id);
+  await deleteOrdersForBot(_id);
   const result = await botsCollection().deleteOne({ _id, userId });
   return result.deletedCount === 1;
 }

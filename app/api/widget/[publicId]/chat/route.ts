@@ -107,10 +107,25 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   return answerQuestion({
     ownerId: bot.ownerId,
-    bot: { id: bot.id, name: bot.name, businessName: bot.businessName },
+    bot: {
+      id: bot.id,
+      name: bot.name,
+      businessName: bot.businessName,
+      orderLookup: bot.orderLookup,
+    },
     conversationKey: visitorKey(visitorId),
     messages: parsed.messages,
     signal: request.signal,
     audience: "visitor",
+    // Each order check the model makes counts per visitor, per network address and per
+    // bot, so guessing order numbers runs into a limit within a few attempts.
+    allowLookup: async () =>
+      (
+        await consume(bot.ownerId, "lookup", {
+          botId: bot.id,
+          visitorId,
+          ip: getClientIp(request),
+        })
+      ).ok,
   });
 }

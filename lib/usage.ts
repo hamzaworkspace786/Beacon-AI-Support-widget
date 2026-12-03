@@ -10,7 +10,7 @@ import { db } from "@/lib/mongodb";
 // with a single database update, so two requests arriving at the same moment
 // can never both slip past a limit. Old counters delete themselves (TTL index).
 
-export type Action = "source" | "question" | "widget" | "lead";
+export type Action = "source" | "question" | "widget" | "lead" | "lookup" | "lookup_test";
 type Windows = "minute" | "hour" | "day";
 
 interface Rule {
@@ -46,6 +46,8 @@ const VISITOR_FAST = "You're sending messages quickly. Please wait a moment and 
 const VISITOR_DAILY = "You've reached today's message limit. Please try again tomorrow.";
 const VISITOR_BUSY = "This assistant is very busy right now. Please try again later.";
 const LEAD_TOO_MANY = "You've sent a few messages already. Please try again later.";
+const LOOKUP_TOO_MANY =
+  "There have been a lot of order checks from here. Please try again later, or contact us directly.";
 
 const RULES: Record<Action, Rule[]> = {
   source: [
@@ -110,6 +112,22 @@ const RULES: Record<Action, Rule[]> = {
     { scope: "visitor", window: "day", limit: LIMITS.leadVisitorPerDay, message: LEAD_TOO_MANY },
     { scope: "ip", window: "hour", limit: LIMITS.leadIpPerHour, message: LEAD_TOO_MANY },
     { scope: "bot", window: "day", limit: LIMITS.leadBotPerDay, message: LEAD_TOO_MANY },
+  ],
+  // The order-lookup tool, called by the model for a visitor. Every attempt counts,
+  // found or not, because the thing to stop is someone guessing order numbers and emails.
+  lookup: [
+    { scope: "visitor", window: "hour", limit: LIMITS.lookupVisitorPerHour, message: LOOKUP_TOO_MANY },
+    { scope: "ip", window: "hour", limit: LIMITS.lookupIpPerHour, message: LOOKUP_TOO_MANY },
+    { scope: "bot", window: "day", limit: LIMITS.lookupBotPerDay, message: LOOKUP_TOO_MANY },
+  ],
+  // The same tool, called while the owner tests in the Playground.
+  lookup_test: [
+    {
+      scope: "user",
+      window: "hour",
+      limit: LIMITS.lookupOwnerTestPerHour,
+      message: LOOKUP_TOO_MANY,
+    },
   ],
 };
 

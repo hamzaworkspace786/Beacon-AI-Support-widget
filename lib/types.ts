@@ -22,6 +22,11 @@ export interface BotSummary {
    * couldn't answer. Off by default, because collecting emails is the owner's choice.
    */
   collectLeads: boolean;
+  /**
+   * When true, the bot may look up an order's status for a visitor who gives their order
+   * number and email (Phase 6). Off by default: it needs orders imported on the Orders tab.
+   */
+  orderLookup: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,6 +88,8 @@ export interface SavedChatMessage {
   content: string;
   outcome?: ChatOutcome;
   sources: SourceRef[];
+  /** Tools the bot used for this answer, like "lookup_order". Empty for ordinary answers. */
+  tools?: string[];
   createdAt: string;
 }
 
@@ -132,4 +139,27 @@ export interface LeadSummary {
   /** What the visitor had asked when they left their email. */
   question: string;
   createdAt: string;
+}
+
+// --- Orders and the lookup tool (Phase 6) ------------------------------------------
+
+export type OrderStatus =
+  | "processing"
+  | "shipped"
+  | "out_for_delivery"
+  | "delivered"
+  | "cancelled"
+  | "returned";
+
+/** One order, as the owner sees it in the Orders tab. */
+export interface OrderSummary {
+  id: string;
+  orderNumber: string;
+  email: string;
+  status: OrderStatus;
+  items: string;
+  carrier: string;
+  trackingNumber: string;
+  /** YYYY-MM-DD, or empty. */
+  estimatedDelivery: string;
 }

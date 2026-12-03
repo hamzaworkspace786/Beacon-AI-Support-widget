@@ -41,6 +41,7 @@ export const updateBotSchema = z.strictObject({
     .optional(),
   status: z.enum(["active", "paused"], "Choose active or paused.").optional(),
   collectLeads: z.boolean("Choose whether to collect emails.").optional(),
+  orderLookup: z.boolean("Choose whether to turn order lookup on or off.").optional(),
 });
 
 export type UpdateBotInput = z.infer<typeof updateBotSchema>;

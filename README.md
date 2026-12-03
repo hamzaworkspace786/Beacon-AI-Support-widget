@@ -4,8 +4,8 @@ An AI support chat that a business adds to its website with one line of code. It
 visitors from the business's own documents, shows where each answer came from, and says so
 when it doesn't know.
 
-This is a portfolio project, built phase by phase. **Phases 1 to 5 are built.** Tool calling
-and answer-quality tests arrive in Phase 6.
+This is a portfolio project, built phase by phase. **Phases 1 to 6 are built.** Polish and
+deployment arrive in Phase 7.
 
 ## The plan
 
@@ -15,8 +15,8 @@ and answer-quality tests arrive in Phase 6.
 | 2 | Knowledge base: upload PDF/Word/text or paste text, extract, chunk and embed it per bot | Done |
 | 3 | Chat engine: retrieval limited to one bot, grounded answers with sources, streaming, an "I don't know" rule, rate limits and a cost cap, and a Playground in the dashboard | Done |
 | 4 | The embeddable widget: one script tag, an isolated chat window, allowed-websites check, visitor sessions, an Install tab with a live preview | Done |
-| 5 | Dashboard insights: conversations, the questions the bot couldn't answer, lead capture with CSV export | Built, run `PHASE5-CHECKLIST.md` |
-| 6 | Tool calling (an order-lookup tool), prompt-injection tests, a small answer-quality test set | Next |
+| 5 | Dashboard insights: conversations, the questions the bot couldn't answer, lead capture with CSV export | Done |
+| 6 | Tool calling (an order-lookup tool), prompt-injection tests, a small answer-quality test set | Built, run `PHASE6-CHECKLIST.md` |
 | 7 | Polish: README with architecture diagram, tests, load test, deploy to Vercel, demo video | |
 
 ## Stack
@@ -30,9 +30,10 @@ Better Auth (email and Google), Vercel AI SDK with Google Gemini.
 2. Copy `.env.example` to `.env.local` and fill it in (the file explains each value).
 3. Start it: `npm run dev`, then open http://localhost:3000
 4. Checks: `npm test`, `npm run lint`, `npm run build`
+5. Answer quality (calls the real Gemini models, uses a little free quota): `npm run eval`
 
 Then follow the phase checklists (`PHASE1-CHECKLIST.md`, `PHASE2-CHECKLIST.md`,
-`PHASE3-CHECKLIST.md`, `PHASE4-CHECKLIST.md`, `PHASE5-CHECKLIST.md`).
+`PHASE3-CHECKLIST.md`, `PHASE4-CHECKLIST.md`, `PHASE5-CHECKLIST.md`, `PHASE6-CHECKLIST.md`).
 
 ## How Phase 1 is built
 
@@ -175,3 +176,85 @@ What the owner learns from visitors, and how a visitor can reach the owner.
 7. **Privacy.** Emails and conversations are kept until the owner deletes them or the bot.
    Deleting a bot removes its conversations, emails, sources and passages. Before using this
    for real customers, add a privacy notice and decide how long to keep data.
+
+## How Phase 6 is built
+
+Three things: the bot can do something (check an order), the defenses around untrusted text
+are tested, and answer quality is measured instead of guessed.
+
+### The order-lookup tool
+
+A visitor asks "where is my order?". The owner has imported a CSV of orders on the **Orders**
+tab (all or nothing: one bad row and nothing is imported, with row numbers in the message;
+the new file is written before the old one is removed). The bot's setting for it is **off by
+default**.
+
+1. **Routing without AI.** `looksLikeOrderQuestion` checks the customer's last three
+   messages for order words or something shaped like an order number. Only then is the tool
+   handed to the model. Every other question has no tools at all, so there is nothing for an
+   attack to call. Order questions also skip the "nothing matched, decline" shortcut, because
+   the answer comes from the order system, not from documents.
+2. **The model asks, the server decides.** The tool takes two strings: an order number and an
+   email. The bot and its owner are fixed when the tool is created, so the model can't name
+   another bot, and the inputs are cleaned down to letters, digits, `-`, `_` and a valid
+   email before any database query. A value shaped like a database operator, a pattern or a
+   command never reaches the database.
+3. **Both must match one order.** A wrong number and a wrong email give exactly the same
+   "no match" result, so nobody can learn which part was right. This is the same light check
+   most shops use on a "track my order" page. It is not strong authentication, so the file
+   should hold no addresses, phone numbers or payment details, and the tool never returns them.
+4. **Every attempt is counted before the lookup runs.** Per visitor (8 an hour), per network
+   address (20 an hour) and per bot (300 a day). Guessing order numbers hits a wall in a few
+   tries, whether the guesser is a person or a manipulated model. The owner's Playground has
+   its own counter.
+5. **Only an allow-list goes back.** The model sees status, items, carrier, tracking number and
+   expected date, built field by field. The customer's email, the owner's id and database ids
+   can't appear, even if a record gains new fields later.
+6. **Bounded loop.** At most three model steps per question. The wait for the first word
+   starts over after a tool call, and the total timeout still applies.
+7. **Visible to the owner.** An answer that used the tool is marked "Checked an order" on the
+   conversation page and in the Playground. Customer emails typed in chat are saved in the
+   conversation like any other message, so the privacy notes from Phase 5 apply.
+
+### Prompt-injection defenses
+
+A test can't prove the model will refuse a trick. What it can prove is that the parts we
+control hold even if the model is fooled completely. `tests/injection.test.ts` checks that:
+
+- A document can't close the knowledge block or open a fake `<excerpt>` with a made-up source
+  number, in any capitalization or spacing. Titles and business names can't leave their line
+  or their quotes.
+- The rules come before any untrusted text, and say that excerpts and tool results are data.
+- The request can only carry user and assistant text. A forged system, tool or developer
+  message, or a structured "tool result", is refused. Conversation history is client-controlled
+  anyway, so no security decision relies on it: the order check is done by the server.
+- Text from an imported order file is stripped of tags, control characters and the internal
+  `[[NO_ANSWER]]` marker on the way in and again on the way out.
+- A customer can't see another customer's order by knowing one of the two values, guessing
+  stops at the counter, and a manipulated model can't turn the inputs into a query.
+- The no-answer marker only counts at the very start of an answer, and a made-up source number
+  is dropped.
+
+One known limit: if a question mentions an order, the tool is offered, so "show every order in
+the database" turns it on. That is accepted on purpose, because the tool still needs a matching
+number and email and every attempt is counted.
+
+### The answer-quality test set
+
+`npm run eval` runs the same steps as a real question (embed, pick passages, build the prompt,
+let the model use the tool, classify the answer) on a fixture business, with the real models,
+and scores each answer with plain rules, not another AI's opinion: required facts, forbidden
+text, citations that were actually shown, the right document ranked first, and exactly which
+order lookups were made (including none).
+
+- 34 cases in five groups: answerable, unanswerable (must decline, never invent), off-topic,
+  prompt injection (including an attack hidden inside a document and one inside an order's
+  item text) and orders.
+- A run is OK at 85% or more, **and** no critical (safety) case may fail. A leak can't be
+  averaged away by many easy passes.
+- `--repeat=3` runs each case several times, and it passes only if every run passes, which
+  shows how stable an answer is. Results are saved to `evals/results/last-run.json`.
+- The judging rules themselves are unit-tested (`tests/evals.test.ts`), and so is the data, so
+  a case that could never pass is caught.
+- Add a case whenever a real customer gets a bad answer. That is how the set grows. The eval
+  repeats the routing from `lib/chat/respond.ts` in about twenty lines, so change both together.

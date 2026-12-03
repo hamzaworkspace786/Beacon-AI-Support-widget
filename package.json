@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test tests/validate.test.ts tests/knowledge.test.ts tests/chat.test.ts tests/widget.test.ts tests/insights.test.ts"
+    "test": "node --import tsx --test tests/validate.test.ts tests/knowledge.test.ts tests/chat.test.ts tests/widget.test.ts tests/insights.test.ts tests/orders.test.ts tests/injection.test.ts tests/evals.test.ts",
+    "eval": "node --env-file=.env.local --import tsx evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.118",

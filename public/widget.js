@@ -34,7 +34,7 @@
   try {
     // The widget talks to the same place the script was loaded from.
     origin = new URL(script.src).origin;
-  } catch (error) {
+  } catch {
     return;
   }
 

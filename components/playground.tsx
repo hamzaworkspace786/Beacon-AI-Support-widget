@@ -22,13 +22,16 @@ const percent = (score: number) => `${Math.round(score * 100)}%`;
 // matched. This is how you tune the match threshold and spot weak knowledge.
 function HowItAnswered({ turn }: { turn: ChatTurn }) {
   const used = turn.sources;
+  const checkedOrder = turn.tools?.includes("lookup_order") ?? false;
   const couldNotAnswer = turn.outcome === "no_match" || turn.outcome === "refused";
   const summary =
     turn.outcome === "no_match"
       ? "nothing matched"
       : turn.outcome === "refused"
         ? "sources matched, but no answer was found"
-      : `${used.length} ${used.length === 1 ? "source" : "sources"} used`;
+        : checkedOrder
+          ? `order system checked${used.length > 0 ? `, ${used.length} ${used.length === 1 ? "source" : "sources"} used` : ""}`
+          : `${used.length} ${used.length === 1 ? "source" : "sources"} used`;
 
   return (
     <details className="group rounded-xl border border-line bg-surface px-3 py-2 text-sm shadow-sm">
@@ -57,7 +60,11 @@ function HowItAnswered({ turn }: { turn: ChatTurn }) {
             )}
           </p>
         ) : used.length === 0 ? (
-          <p className="text-muted">No source details were saved for this answer.</p>
+          <p className="text-muted">
+            {checkedOrder
+              ? "This answer came from the order system, not from your documents. Only the order number and email the customer gave were looked up."
+              : "No source details were saved for this answer."}
+          </p>
         ) : (
           <ul className="space-y-1.5">
             {used.map((source) => (

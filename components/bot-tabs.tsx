@@ -5,6 +5,7 @@ export type BotTab =
   | "knowledge"
   | "playground"
   | "install"
+  | "orders"
   | "conversations"
   | "leads";
 
@@ -15,6 +16,7 @@ export function BotTabs({ botId, active }: { botId: string; active: BotTab }) {
     { key: "knowledge", label: "Knowledge", href: `/dashboard/bots/${botId}/knowledge` },
     { key: "playground", label: "Playground", href: `/dashboard/bots/${botId}/playground` },
     { key: "install", label: "Install", href: `/dashboard/bots/${botId}/install` },
+    { key: "orders", label: "Orders", href: `/dashboard/bots/${botId}/orders` },
     { key: "conversations", label: "Conversations", href: `/dashboard/bots/${botId}/conversations` },
     { key: "leads", label: "Leads", href: `/dashboard/bots/${botId}/leads` },
   ];

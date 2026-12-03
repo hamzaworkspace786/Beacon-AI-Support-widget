@@ -29,6 +29,7 @@ interface StoredMessage {
   content: string;
   outcome?: ChatOutcome;
   sources?: SourceRef[];
+  tools?: string[];
   createdAt: Date;
 }
 
@@ -209,6 +210,7 @@ export async function getConversation(
     content: message.content,
     outcome: message.outcome,
     sources: message.sources ?? [],
+    tools: message.tools,
     createdAt: message.createdAt.toISOString(),
   }));
 

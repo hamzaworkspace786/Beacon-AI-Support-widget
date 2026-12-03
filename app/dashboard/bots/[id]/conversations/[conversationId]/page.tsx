@@ -90,6 +90,11 @@ async function ConversationContent({
                     Couldn&rsquo;t answer
                   </span>
                 )}
+                {message.tools?.includes("lookup_order") && (
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand">
+                    Checked an order
+                  </span>
+                )}
                 {cited.length > 0 && (
                   <>
                     <span>Sources:</span>

@@ -17,6 +17,8 @@ interface StoredMessage {
   content: string;
   outcome?: ChatOutcome;
   sources: SourceRef[];
+  /** Tools used for this answer, like "lookup_order". Left out when none was used. */
+  tools?: string[];
   createdAt: Date;
 }
 
@@ -61,6 +63,7 @@ interface TurnInput {
   answer: string;
   outcome: ChatOutcome;
   sources: SourceRef[];
+  tools?: string[];
 }
 
 /** Save a question and its answer together. */
@@ -84,6 +87,7 @@ export async function appendChatTurn(input: TurnInput): Promise<void> {
       content: input.answer,
       outcome: input.outcome,
       sources: input.sources,
+      ...(input.tools && input.tools.length > 0 ? { tools: input.tools } : {}),
       createdAt: new Date(now.getTime() + 1),
     },
   ];
@@ -127,6 +131,7 @@ export async function getMessages(
     content: message.content,
     outcome: message.outcome,
     sources: message.sources ?? [],
+    tools: message.tools,
     createdAt: message.createdAt.toISOString(),
   }));
 }

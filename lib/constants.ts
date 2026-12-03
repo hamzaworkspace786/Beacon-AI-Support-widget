@@ -85,6 +85,21 @@ export const LEAD_NAME_MAX = 80;
 export const LEAD_QUESTION_MAX = 500;
 export const MAX_LEADS_PER_BOT = 500; // a bot stops taking emails past this, so storage stays small
 
+// --- Order lookup tool (Phase 6) ----------------------------------------------------
+
+// How many orders one bot may hold, and how big an imported file may be.
+export const MAX_ORDERS_PER_BOT = 500;
+export const MAX_ORDERS_CSV_CHARS = 150_000;
+export const ORDER_NUMBER_MAX = 30;
+export const ORDER_ITEMS_MAX = 200;
+export const ORDER_SHORT_FIELD_MAX = 40; // carrier, tracking number
+export const ORDER_LIST_SHOWN = 100; // rows shown in the dashboard table
+// The model may call the order tool and then answer: at most this many model steps
+// per question (one tool call, one retry after a typo, one final answer).
+export const CHAT_MAX_TOOL_STEPS = 3;
+// Response header: which tools were used for an answer, comma separated.
+export const CHAT_TOOLS_HEADER = "X-Beacon-Tools";
+
 // --- Fair use -------------------------------------------------------------------
 // Beacon runs on free tiers (Gemini API, MongoDB Atlas, Vercel), so every AI call is
 // limited per person and for the whole site. The site limit stops one burst of
@@ -110,6 +125,12 @@ export const LIMITS = {
   leadVisitorPerDay: 3,
   leadIpPerHour: 5,
   leadBotPerDay: 50,
+  // Order lookups. A visitor who guesses order numbers is the main risk, so these are
+  // tight, and every attempt counts, found or not.
+  lookupVisitorPerHour: 8,
+  lookupIpPerHour: 20,
+  lookupBotPerDay: 300,
+  lookupOwnerTestPerHour: 40,
   // Whole site, per day
   siteSourcesPerDay: 150,
   siteQuestionsPerDay: 800,

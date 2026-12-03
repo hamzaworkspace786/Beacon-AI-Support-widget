@@ -90,10 +90,17 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   return answerQuestion({
     ownerId: user.id,
-    bot: { id: bot.id, name: bot.name, businessName: bot.businessName },
+    bot: {
+      id: bot.id,
+      name: bot.name,
+      businessName: bot.businessName,
+      orderLookup: bot.orderLookup,
+    },
     conversationKey: playgroundKey(user.id),
     messages: parsed.messages,
     signal: request.signal,
     audience: "owner",
+    // Testing the tool counts too, so a stolen session can't be used to guess orders.
+    allowLookup: async () => (await consume(user.id, "lookup_test", { botId: bot.id })).ok,
   });
 }
