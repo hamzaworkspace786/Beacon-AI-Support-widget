@@ -1,11 +1,122 @@
 # Beacon
 
 An AI support chat that a business adds to its website with one line of code. It answers
-visitors from the business's own documents, shows where each answer came from, and says so
-when it doesn't know.
+visitors from the business's own documents, cites the source of every answer, checks order
+status for customers, and says so when it doesn't know.
 
-This is a portfolio project, built phase by phase. **Phases 1 to 6 are built.** Polish and
-deployment arrive in Phase 7.
+```html
+<script src="https://YOUR-BEACON-ADDRESS/widget.js" data-bot="bot_..." async></script>
+```
+
+**Live demo:** _add your Vercel address here_ \| **Demo page with a bot:** `/demo.html?bot=bot_...`
+
+## What it does
+
+- **Grounded answers.** Each question is matched against the passages of one business's own
+  documents (PDF, Word, text). The model may only use those, cites them as [1], and a
+  citation it wasn't shown is dropped. Nothing close enough means a fixed "I couldn't find
+  that" with no AI call at all.
+- **Order lookup (tool calling).** Given an order number and email, the bot looks up the
+  status. The tool can only reach one bot's orders, needs both values to match, is rate
+  limited, and returns an allow-list of fields.
+- **Safe to embed.** One script tag, a chat window in an iframe, an allowed-websites list
+  checked on the server, per visitor / per address / per bot / whole-site limits.
+- **Owner insights.** Conversations, the questions the bot couldn't answer (grouped), lead
+  capture with a spreadsheet-safe CSV export.
+- **Measured quality.** Unit tests, prompt-injection tests, and an answer-quality eval of 34
+  cases run against the real models, where one failed safety case fails the whole run.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Site[Customer's website]
+    Tag["script tag: widget.js"] --> Bubble["Chat bubble in a shadow root"]
+    Bubble --> Frame["iframe: /embed/bot"]
+  end
+  Owner["Owner's dashboard"] --> App
+  Frame -->|question| App["Next.js app: pages and API routes"]
+  App --> Limits["Usage limits"]
+  App --> Answer["answerQuestion"]
+  Answer --> Search["Embed the question, compare with that bot's passages"]
+  Answer --> Model["Gemini model, with a backup"]
+  Model -. only for order questions .-> Tool["lookup_order tool"]
+  Search --> DB[("MongoDB")]
+  Tool --> DB
+  Limits --> DB
+```
+
+A question, step by step:
+
+```mermaid
+sequenceDiagram
+  participant V as Visitor
+  participant A as API route
+  participant L as Limits
+  participant S as Search
+  participant M as Model
+  participant T as Order tool
+  V->>A: question (same-origin, visitor id)
+  A->>A: check bot is active, has knowledge
+  A->>L: count against visitor, address, bot, site
+  L-->>A: ok or 429
+  A->>S: embed question, rank that bot's passages
+  alt nothing close enough and not about an order
+    A-->>V: fixed "couldn't find that" (no model call)
+  else
+    A->>M: rules + numbered excerpts + question
+    opt order question
+      M->>T: order number + email
+      T->>L: count the attempt
+      T-->>M: safe fields, or "no match"
+    end
+    M-->>V: streamed answer with [1] sources
+    A->>A: save question, answer, sources, outcome
+  end
+```
+
+## Decisions worth explaining
+
+| Decision | Why |
+| --- | --- |
+| Vectors compared in memory, no vector database | A bot holds at most 1,500 passages (about 4.6 MB), so a search takes milliseconds. A vector index pays off with many or much larger bots. |
+| Decline without calling the model when nothing matches | Costs nothing, and can never invent an answer. |
+| Counting limits in one atomic database update | Two simultaneous requests can't both slip past a limit, and counters work across serverless instances. |
+| The tool is only offered for order questions | Everywhere else the model has no tools, so there is nothing to attack. |
+| Server-side checks for everything that matters | The model, the conversation history and the browser are all untrusted. The order check, the bot a tool can reach and the limits never depend on them. |
+| Plain-rule eval scoring, not an AI judge | A result means the same thing every time. Safety cases are "critical": one failure fails the run. |
+| Main model plus a backup, switching only before the first word | A failure is invisible to the visitor, but an answer is never half one model and half another. |
+
+## Limits and honest caveats
+
+- Order number plus email is a light check (the one most shops use), not strong authentication.
+  Keep sensitive details out of the orders file.
+- A visitor id is a random value in the browser, not a login. Limits per network address and
+  per bot protect the AI allowance, because a program outside a browser can send any header.
+- Conversation history comes from the browser, so no security decision relies on it.
+- Free-tier AI quotas are the real ceiling. The whole-site daily cap exists to stay inside them.
+- No live human handoff, no analytics over time, no multi-user teams. See "What I'd do next".
+
+## What I'd do next
+
+- Atlas Vector Search once bots get large, plus hybrid (keyword + vector) ranking.
+- A real order-system integration (webhook or API) instead of a CSV import.
+- Streaming "checking your order..." status in the widget while the tool runs.
+- Per-bot conversation retention settings and a visitor-facing privacy notice.
+- Bring the eval into CI with a nightly run and a trend chart.
+
+## Tests, eval, load and smoke checks
+
+| Command | What it checks | Calls AI? |
+| --- | --- | --- |
+| `npm test` | Rules, parsing, prompts, the tool loop with a scripted model, injection defenses, the eval's own judge | No |
+| `npm run eval` | 34 cases through the real pipeline: facts, declining, off-topic, injection, orders | Yes |
+| `npm run load -- --mode=health` | Speed and errors under many simultaneous requests (also `config`, `chat`) | `chat` only |
+| `npm run smoke -- --url=https://...` | A deployed site: health, headers, signed-out protection, other websites refused | No |
+
+Deploying: see `DEPLOY.md`. Recording the demo: see `DEMO-SCRIPT.md`.
+
+The rest of this file is how each phase was built.
 
 ## The plan
 
@@ -16,8 +127,8 @@ deployment arrive in Phase 7.
 | 3 | Chat engine: retrieval limited to one bot, grounded answers with sources, streaming, an "I don't know" rule, rate limits and a cost cap, and a Playground in the dashboard | Done |
 | 4 | The embeddable widget: one script tag, an isolated chat window, allowed-websites check, visitor sessions, an Install tab with a live preview | Done |
 | 5 | Dashboard insights: conversations, the questions the bot couldn't answer, lead capture with CSV export | Done |
-| 6 | Tool calling (an order-lookup tool), prompt-injection tests, a small answer-quality test set | Built, run `PHASE6-CHECKLIST.md` |
-| 7 | Polish: README with architecture diagram, tests, load test, deploy to Vercel, demo video | |
+| 6 | Tool calling (an order-lookup tool), prompt-injection tests, a small answer-quality test set | Done |
+| 7 | Polish: README with architecture diagram, tests, load test, deploy to Vercel, demo video | Built, run `PHASE7-CHECKLIST.md` |
 
 ## Stack
 
@@ -33,7 +144,8 @@ Better Auth (email and Google), Vercel AI SDK with Google Gemini.
 5. Answer quality (calls the real Gemini models, uses a little free quota): `npm run eval`
 
 Then follow the phase checklists (`PHASE1-CHECKLIST.md`, `PHASE2-CHECKLIST.md`,
-`PHASE3-CHECKLIST.md`, `PHASE4-CHECKLIST.md`, `PHASE5-CHECKLIST.md`, `PHASE6-CHECKLIST.md`).
+`PHASE3-CHECKLIST.md`, `PHASE4-CHECKLIST.md`, `PHASE5-CHECKLIST.md`, `PHASE6-CHECKLIST.md`,
+`PHASE7-CHECKLIST.md`).
 
 ## How Phase 1 is built
 
