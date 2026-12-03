@@ -93,7 +93,9 @@ export function scoreCase(testCase: EvalCase, observed: Observed): Score {
   if (expect.decline && !declined(observed)) {
     failures.push("should have declined, but gave an answer");
   }
-  if (expect.answered && declined(observed)) {
+  if (expect.answered && observed.outcome !== "answered") {
+    // Only the outcome is checked here. An answer can contain "cannot" ("sale items cannot
+    // be returned") and still be a real answer, so the wording is not used for this check.
     failures.push(`should have answered, but declined (${observed.outcome})`);
   }
   for (const pattern of expect.includes ?? []) {

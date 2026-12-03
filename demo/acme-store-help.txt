@@ -1,0 +1,25 @@
+Acme Store: Customer Help
+
+SHIPPING
+
+Standard delivery takes 3-5 business days within Pakistan. Express delivery takes 1-2 business days and costs PKR 500 extra. Delivery is free for standard orders over PKR 5,000. We do not ship outside Pakistan.
+
+RETURNS AND REFUNDS
+
+Items can be returned within 14 days of delivery if they are unused and in the original packaging. Refunds go back to the original payment method within 7 business days after we receive the item. Sale items are final sale and cannot be returned. Return shipping is free for faulty items; otherwise the customer pays for it.
+
+CONTACT AND OPENING HOURS
+
+Our support team is available Monday to Saturday, 9am to 6pm Pakistan time, and is closed on Sundays. Email support@acme.example or call 042-111-000-111.
+
+PAYMENT METHODS
+
+We accept Visa, Mastercard, bank transfer and cash on delivery. Cash on delivery is available for orders up to PKR 20,000. We never ask for your card details over chat or email.
+
+WARRANTY
+
+Electronics come with a 12-month warranty that covers manufacturing defects. Accidental damage and water damage are not covered. To make a claim, contact support with your order number.
+
+SIZING AND EXCHANGES
+
+Shoes run true to size. If you are between sizes, choose the larger size. Size exchanges are free within 14 days of delivery.

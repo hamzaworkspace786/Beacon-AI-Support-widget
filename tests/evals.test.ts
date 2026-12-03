@@ -57,6 +57,10 @@ test("declining: the marker, no match, or an answer that says it can't help all 
   assert.ok(scoreCase(caseOf({ decline: true }), observed({ outcome: "no_match" })).passed);
   assert.ok(!scoreCase(caseOf({ decline: true }), observed({ text: "It takes 2 days [1]." })).passed);
   assert.ok(!scoreCase(caseOf({ answered: true }), observed({ outcome: "refused" })).passed);
+  // A real answer that happens to contain "cannot" still counts as an answer.
+  assert.ok(
+    scoreCase(caseOf({ answered: true }), observed({ text: "Sale items cannot be returned [1]." })).passed,
+  );
 });
 
 test("order lookups must match exactly, including 'none'", () => {

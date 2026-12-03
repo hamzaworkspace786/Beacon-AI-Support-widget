@@ -1,0 +1,6 @@
+order_number,email,status,items,carrier,tracking_number,estimated_delivery
+ORD-1042,ana@example.com,shipped,"Blue running shoes (size 9); Sports socks",TCS,TCS-77120045,2026-12-08
+ORD-1043,bilal@example.com,processing,"Leather wallet",,,2026-12-12
+ORD-1044,ana@example.com,delivered,"Phone case",Leopards,LEO-55120987,2026-11-28
+ORD-1045,sara@example.com,out_for_delivery,"Desk lamp",TCS,TCS-77120311,2026-12-04
+ORD-1046,omar@example.com,cancelled,"Water bottle",,,
